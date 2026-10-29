@@ -186,8 +186,12 @@ function createWindow(settings) {
 
     let winWidth, winHeight, winX, winY;
     if (settings.forceFullscreen) {
-        winWidth = displayWidth + 1;
-        winHeight = displayHeight + 1;
+        // Exactly the display. The old +1 (a Windows workaround) made Electron on Wayland
+        // hand the page a viewport larger than the screen (1984x1284 on 1920x1200), so the
+        // right column and the keyboard's bottom row fell off screen, and the exact-ratio
+        // media queries in extra_ratios.css (16/10 etc.) never matched.
+        winWidth = displayWidth;
+        winHeight = displayHeight;
         winX = x;
         winY = y;
     } else if (settings.allowWindowed) {
