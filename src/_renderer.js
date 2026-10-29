@@ -352,7 +352,7 @@ async function getDisplayName() {
         return user;
 
     try {
-        user = await require("username").username();
+        user = await (require("username").username || require("username"))();
     } catch (e) { }
 
     return user;

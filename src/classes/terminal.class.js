@@ -72,7 +72,7 @@ class Terminal {
                 });
             }
 
-            let color = require("color").default;
+            let color = require("color"); color = color.default || color;
             let colorify;
             if (doCustomFilter) {
                 colorify = (base, target) => {
