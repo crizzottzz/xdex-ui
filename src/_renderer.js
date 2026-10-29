@@ -239,7 +239,11 @@ if (window.settings.nointro || window.settings.nointroOverride) {
 // Startup boot log
 function displayLine() {
     let bootScreen = document.getElementById("boot_screen");
-    let log = fs.readFileSync(path.join(__dirname, "assets", "misc", "boot_log.txt")).toString().split('\n');
+    // The canned boot log says "xDEX-UI" and has com.xDEX.* joke identifiers; follow bootTitle.
+    const logTitle = window.settings.bootTitle || "xDEX-UI";
+    const logIdent = logTitle.replace(/[^A-Za-z0-9]/g, "") || "xDEX";
+    let log = fs.readFileSync(path.join(__dirname, "assets", "misc", "boot_log.txt")).toString()
+        .replace(/xDEX-UI/g, logTitle).replace(/xDEX/g, logIdent).split('\n');
 
     function isArchUser() {
         return require("os").platform() === "linux"
