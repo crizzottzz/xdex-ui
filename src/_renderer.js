@@ -237,7 +237,10 @@ args.then(() => {
         const skip = () => remote.app.quit();
         document.addEventListener("keydown", skip, { once: true });
         document.addEventListener("mousedown", skip, { once: true });
-        displayLine();
+        // As a login splash it starts while GDM's greeter is still on screen, and the greeter
+        // stays until the desktop is ready. Hold on the black boot screen until logind says this
+        // session is the one on screen, THEN start: no desktop flash, nothing played unseen.
+        waitForSessionOnScreen().then(displayLine);
     } else if (window.settings.nointro || window.settings.nointroOverride) {
         initGraphicalErrorHandling();
         initSystemInformationProxy();
@@ -248,6 +251,29 @@ args.then(() => {
         displayLine();
     }
 });
+
+// Resolve once logind reports the user's graphical session Active and State=active (the seat
+// has been handed over from the greeter), polling every 200 ms; give up after 20 s and go anyway.
+function waitForSessionOnScreen() {
+    const { execFile } = require("child_process");
+    const user = require("os").userInfo().username;
+    const q = (args) => new Promise(res => execFile("loginctl", args, (e, out) => res(e ? "" : String(out).trim())));
+    return new Promise(resolve => {
+        const deadline = Date.now() + 20000;
+        const poll = async () => {
+            const id = await q(["show-user", user, "-p", "Display", "--value"]);
+            if (id) {
+                const [active, state] = await Promise.all([
+                    q(["show-session", id, "-p", "Active", "--value"]),
+                    q(["show-session", id, "-p", "State", "--value"])]);
+                if (active === "yes" && state === "active") return resolve();
+            }
+            if (Date.now() > deadline) return resolve();
+            setTimeout(poll, 200);
+        };
+        poll();
+    });
+}
 
 // Startup boot log
 function displayLine() {
