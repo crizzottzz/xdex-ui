@@ -279,7 +279,11 @@ app.on('ready', async () => {
     if (!require("fs").existsSync(settings.cwd)) throw new Error("Configured cwd path does not exist.");
 
     // See #366
-    let cleanEnv = await require("shell-env").shellEnv(settings.shell).catch(e => { throw e; });
+    // shell-env 3.x (pinned in package.json) exports the function itself; 4.x is ESM-only
+    // with a named `shellEnv`. The call was written for 4.x, so it threw a TypeError and
+    // the window never opened. Accept either shape.
+    const shellEnvModule = require("shell-env");
+    let cleanEnv = await (shellEnvModule.shellEnv || shellEnvModule)(settings.shell);
 
     Object.assign(cleanEnv, {
         TERM: "xterm-256color",
