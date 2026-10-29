@@ -266,10 +266,32 @@ function waitForSessionOnScreen() {
                 const [active, state] = await Promise.all([
                     q(["show-session", id, "-p", "Active", "--value"]),
                     q(["show-session", id, "-p", "State", "--value"])]);
-                if (active === "yes" && state === "active") return resolve();
+                if (active === "yes" && state === "active") {
+                    // Viewed over NoMachine (a client connected on :4000), the screen someone is
+                    // watching is NoMachine's, and it re-attaches to the new session ~12 s after
+                    // the greeter closes. Hold until its node for this user exists.
+                    return resolve(waitForNoMachine(q, user, deadline));
+                }
             }
             if (Date.now() > deadline) return resolve();
             setTimeout(poll, 200);
+        };
+        poll();
+    });
+}
+
+// Resolve when no NoMachine client is connected, or once NoMachine's node is running for this
+// user (it has attached to the session); give up at the deadline.
+function waitForNoMachine(q, user, deadline) {
+    const { execFile } = require("child_process");
+    const sh = (cmd) => new Promise(res => execFile("sh", ["-c", cmd], (e, out) => res(e ? "" : String(out).trim())));
+    return new Promise(resolve => {
+        const poll = async () => {
+            const client = await sh("ss -Htn state established '( sport = :4000 )' | head -1");
+            if (!client) return resolve();
+            const node = await sh(`pgrep -u ${user} -x nxnode.bin`);
+            if (node || Date.now() > deadline) return setTimeout(resolve, 400);   // let it paint
+            setTimeout(poll, 250);
         };
         poll();
     });
