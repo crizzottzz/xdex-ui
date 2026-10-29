@@ -62,6 +62,10 @@ const args = ipc.invoke("get-cli-args").then(args => {
     } else {
         window.settings.nointroOverride = false;
     }
+    // --intro-only: play the boot log and title card, then QUIT instead of opening the UI.
+    // A login splash: GNOME autostarts it full-screen and the desktop is underneath when it
+    // exits. Any key or click skips it.
+    window.settings.introOnlyOverride = args.includes("--intro-only");
     if (args.includes("--nocursor")) {
         window.settings.nocursorOverride = true;
     } else {
@@ -226,15 +230,24 @@ function redrawTerminalCanvas(parentId) {
 }
 
 let i = 0;
-if (window.settings.nointro || window.settings.nointroOverride) {
-    initGraphicalErrorHandling();
-    initSystemInformationProxy();
-    document.getElementById("boot_screen").remove();
-    document.body.setAttribute("class", "");
-    waitForFonts().then(initUI);
-} else {
-    displayLine();
-}
+// Decide only once the CLI flags are in: they arrive over async IPC, and deciding before
+// they land ignored --nointro whenever the reply was slow (and would ignore --intro-only).
+args.then(() => {
+    if (window.settings.introOnlyOverride) {
+        const skip = () => remote.app.quit();
+        document.addEventListener("keydown", skip, { once: true });
+        document.addEventListener("mousedown", skip, { once: true });
+        displayLine();
+    } else if (window.settings.nointro || window.settings.nointroOverride) {
+        initGraphicalErrorHandling();
+        initSystemInformationProxy();
+        document.getElementById("boot_screen").remove();
+        document.body.setAttribute("class", "");
+        waitForFonts().then(initUI);
+    } else {
+        displayLine();
+    }
+});
 
 // Startup boot log
 function displayLine() {
@@ -345,6 +358,10 @@ async function displayTitleScreen() {
     title.setAttribute("style", `border: 5px solid rgb(${window.theme.r}, ${window.theme.g}, ${window.theme.b});`);
 
     await _delay(1000);
+    if (window.settings.introOnlyOverride) {
+        remote.app.quit();
+        return true;
+    }
     if (window.term) {
         bootScreen.remove();
         return true;
