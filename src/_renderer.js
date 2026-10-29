@@ -50,6 +50,7 @@ const lastWindowStateFile = path.join(settingsDir, "lastWindowState.json");
 
 // Load config
 window.settings = require(settingsFile);
+document.title = window.settings.bootTitle || "xDEX-UI";
 window.shortcuts = require(shortcutsFile);
 window.lastWindowState = require(lastWindowStateFile);
 
@@ -261,7 +262,7 @@ function displayLine() {
 
     switch (true) {
         case i === 2:
-            bootScreen.innerHTML += `xDEX-UI Kernel version ${remote.app.getVersion()} boot at ${Date().toString()}; root:xnu-1699.22.73~1/RELEASE_X86_64`;
+            bootScreen.innerHTML += `${window.settings.bootTitle || "xDEX-UI"} Kernel version ${remote.app.getVersion()} boot at ${Date().toString()}; root:xnu-1699.22.73~1/RELEASE_X86_64`;
         case i === 4:
             setTimeout(displayLine, 500);
             break;
@@ -306,7 +307,14 @@ async function displayTitleScreen() {
 
     document.body.setAttribute("class", "");
     bootScreen.setAttribute("class", "center");
-    bootScreen.innerHTML = "<h1>xDEX-UI</h1>";
+    // bootTitle (settings.json, default "xDEX-UI") is the name on the splash. The glitch
+    // layers read it from data-title, so CSS needs no hardcoded copy of the name.
+    const bootTitle = window.settings.bootTitle || "xDEX-UI";
+    bootScreen.innerHTML = "";
+    const titleEl = document.createElement("h1");
+    titleEl.textContent = bootTitle;
+    titleEl.setAttribute("data-title", bootTitle);
+    bootScreen.appendChild(titleEl);
     let title = document.querySelector("section > h1");
 
     await _delay(200);
@@ -505,7 +513,7 @@ async function initUI() {
     window.onmouseup = e => {
         if (window.keyboard.linkedToTerm) window.term[window.currentTerm].term.focus();
     };
-    window.term[0].term.writeln("\x1b[1m" + `Welcome to xDEX-UI v${remote.app.getVersion()} - Electron v${process.versions.electron}` +"\x1b[0m");
+    window.term[0].term.writeln("\x1b[1m" + `Welcome to ${window.settings.bootTitle || "xDEX-UI"} v${remote.app.getVersion()} - Electron v${process.versions.electron}` +"\x1b[0m");
 
     await _delay(100);
 
@@ -716,6 +724,11 @@ window.openSettings = async () => {
                         <td><input type="number" id="settingsEditor-port" value="${window.settings.port}"></td>
                     </tr>
                     <tr>
+                        <td>bootTitle</td>
+                        <td>Name shown on the boot splash, boot log and terminal greeting</td>
+                        <td><input type="text" id="settingsEditor-bootTitle" value="${window.settings.bootTitle || "xDEX-UI"}"></td>
+                    </tr>
+                    <tr>
                         <td>pingAddr</td>
                         <td>IPv4 address to test Internet connectivity</td>
                         <td><input type="text" id="settingsEditor-pingAddr" value="${window.settings.pingAddr || "1.1.1.1"}"></td>
@@ -853,6 +866,7 @@ window.writeSettingsFile = () => {
         audioVolume: Number(document.getElementById("settingsEditor-audioVolume").value),
         disableFeedbackAudio: (document.getElementById("settingsEditor-disableFeedbackAudio").value === "true"),
         pingAddr: document.getElementById("settingsEditor-pingAddr").value,
+        bootTitle: document.getElementById("settingsEditor-bootTitle").value,
         clockHours: Number(document.getElementById("settingsEditor-clockHours").value),
         port: Number(document.getElementById("settingsEditor-port").value),
         monitor: Number(document.getElementById("settingsEditor-monitor").value),
